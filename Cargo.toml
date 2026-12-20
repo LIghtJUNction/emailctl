@@ -21,10 +21,9 @@ base64 = "0.22"
 chrono = { version = "0.4", features = ["serde"] }
 clap = { version = "4.5", features = ["derive", "env"] }
 dirs = "6.0"
-imap = "2.4"
+imap = { version = "=3.0.0-alpha.15", default-features = false, features = ["native-tls"] }
 lettre = { version = "0.11", default-features = false, features = ["builder", "smtp-transport", "native-tls"] }
 mailparse = "0.16"
-native-tls = "0.2"
 reqwest = { version = "0.12", default-features = false, features = ["blocking", "json", "rustls-tls"] }
 rpassword = "7.3"
 serde = { version = "1.0", features = ["derive"] }

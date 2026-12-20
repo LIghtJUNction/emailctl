@@ -13,7 +13,6 @@ use lettre::message::Mailbox;
 use lettre::transport::smtp::authentication::Credentials;
 use lettre::{Message, SmtpTransport, Transport};
 use mailparse::MailHeaderMap;
-use native_tls::TlsConnector;
 use reqwest::blocking::Client;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
@@ -1124,16 +1123,7 @@ fn decode_gmail_body(data: &str) -> Result<String> {
 }
 
 fn test_generic_login(account: &GenericAccount) -> Result<()> {
-    let tls = TlsConnector::builder().build()?;
-    let client = imap::connect(
-        (account.imap_host.as_str(), account.imap_port),
-        account.imap_host.as_str(),
-        &tls,
-    )
-    .context("failed to connect to IMAP server")?;
-    let mut session = client
-        .login(&account.username, &account.password)
-        .map_err(|err| anyhow!("IMAP login failed: {}", err.0))?;
+    let mut session = generic_imap_session(account)?;
     session.logout().ok();
     Ok(())
 }
@@ -1256,16 +1246,11 @@ fn send_generic(account: &GenericAccount, to: &str, subject: &str, body: &str) -
     Ok(())
 }
 
-fn generic_imap_session(
-    account: &GenericAccount,
-) -> Result<imap::Session<native_tls::TlsStream<std::net::TcpStream>>> {
-    let tls = TlsConnector::builder().build()?;
-    let client = imap::connect(
-        (account.imap_host.as_str(), account.imap_port),
-        account.imap_host.as_str(),
-        &tls,
-    )
-    .context("failed to connect to IMAP server")?;
+fn generic_imap_session(account: &GenericAccount) -> Result<imap::Session<imap::Connection>> {
+    let client = imap::ClientBuilder::new(account.imap_host.as_str(), account.imap_port)
+        .mode(imap::ConnectionMode::Tls)
+        .connect()
+        .context("failed to connect to IMAP server")?;
     client
         .login(&account.username, &account.password)
         .map_err(|err| anyhow!("IMAP login failed: {}", err.0))
@@ -1274,7 +1259,8 @@ fn generic_imap_session(
 fn print_imap_summary(fetch: &Fetch) -> Result<()> {
     let uid = fetch.uid.context("IMAP response did not include UID")?;
     let body = fetch
-        .body()
+        .header()
+        .or_else(|| fetch.body())
         .context("IMAP response did not include message headers")?;
     let parsed = mailparse::parse_mail(body).context("failed to parse IMAP headers")?;
     println!(
@@ -1591,6 +1577,40 @@ fn now_ts() -> i64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn generic_imap_never_falls_back_to_plaintext() -> Result<()> {
+        use std::io::Read;
+        use std::net::TcpListener;
+        use std::time::Duration;
+
+        let listener = TcpListener::bind(("127.0.0.1", 0))?;
+        let port = listener.local_addr()?.port();
+        let server = std::thread::spawn(move || -> Result<[u8; 5]> {
+            let (mut stream, _) = listener.accept()?;
+            stream.set_read_timeout(Some(Duration::from_secs(5)))?;
+            let mut record_header = [0; 5];
+            stream.read_exact(&mut record_header)?;
+            Ok(record_header)
+        });
+        let account = GenericAccount {
+            email: "test@example.invalid".into(),
+            username: "test-user".into(),
+            password: "test-password".into(),
+            imap_host: "127.0.0.1".into(),
+            imap_port: port,
+            smtp_host: "127.0.0.1".into(),
+            smtp_port: 465,
+        };
+        assert!(generic_imap_session(&account).is_err());
+        let header = server.join().expect("mock IMAP server panicked")?;
+        assert_eq!(
+            header[0], 0x16,
+            "expected a TLS handshake, not IMAP commands"
+        );
+        assert_eq!(header[1], 0x03, "expected a TLS record version");
+        Ok(())
+    }
 
     #[test]
     fn gmail_domains_use_browser_oauth() {

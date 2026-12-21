@@ -32,7 +32,7 @@ Install the latest source release with its locked dependencies:
 cargo install --locked --git https://github.com/LIghtJUNction/emailctl --tag v0.1.4
 ```
 
-A prebuilt Linux x86_64 archive is available from [GitHub Releases](https://github.com/LIghtJUNction/emailctl/releases). The [crates.io package](https://crates.io/crates/emailctl) may lag behind GitHub releases.
+A prebuilt Linux x86_64 archive is available from [GitHub Releases](https://github.com/LIghtJUNction/emailctl/releases). The [crates.io package](https://crates.io/crates/emailctl) may lag behind GitHub releases. The `emailctl-bin` AUR package is maintained separately and may also lag.
 
 The installed command is `email`:
 

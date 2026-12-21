@@ -10,6 +10,11 @@ on:
         description: 'Version to release, without the leading v. Defaults to Cargo.toml.'
         required: false
         type: string
+      publish_aur:
+        description: 'Update the separately maintained AUR recipe (requires delegated write access).'
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -120,6 +125,7 @@ jobs:
           fi
 
       - name: Configure AUR SSH
+        if: inputs.publish_aur
         env:
           AUR_SSH_PRIVATE_KEY: ${{ secrets.AUR_SSH_PRIVATE_KEY }}
         run: |
@@ -145,6 +151,7 @@ jobs:
           chmod 600 ~/.ssh/config
 
       - name: Update AUR package
+        if: inputs.publish_aur
         env:
           VERSION: ${{ steps.version.outputs.version }}
           ASSET_SHA256: ${{ steps.archive.outputs.sha256 }}
@@ -152,12 +159,9 @@ jobs:
           set -euo pipefail
 
           workdir="$(mktemp -d)"
-          if ! git clone "${AUR_REPO}" "${workdir}/aur" 2>/dev/null; then
-            mkdir -p "${workdir}/aur"
-            git -C "${workdir}/aur" init
-            git -C "${workdir}/aur" checkout -b master
-            git -C "${workdir}/aur" remote add origin "${AUR_REPO}"
-          fi
+          # This package already exists. Do not attempt to recreate its history
+          # when authentication, connectivity, or repository access fails.
+          git clone "${AUR_REPO}" "${workdir}/aur"
 
           cd "${workdir}/aur"
 

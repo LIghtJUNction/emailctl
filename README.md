@@ -26,9 +26,13 @@ presets, and custom domains can pass their servers explicitly.
 
 ## Install
 
+Install the latest source release with its locked dependencies:
+
 ```sh
-cargo install emailctl
+cargo install --locked --git https://github.com/LIghtJUNction/emailctl --tag v0.1.4
 ```
+
+A prebuilt Linux x86_64 archive is available from [GitHub Releases](https://github.com/LIghtJUNction/emailctl/releases). The [crates.io package](https://crates.io/crates/emailctl) may lag behind GitHub releases.
 
 The installed command is `email`:
 

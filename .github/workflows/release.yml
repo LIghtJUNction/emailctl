@@ -51,9 +51,11 @@ jobs:
             exit 1
           fi
 
-          if ! git rev-parse -q --verify "refs/tags/${tag}" >/dev/null; then
-            git tag "${tag}"
-            git push origin "${tag}"
+          if git rev-parse -q --verify "refs/tags/${tag}" >/dev/null; then
+            test "$(git rev-parse "refs/tags/${tag}^{commit}")" = "$(git rev-parse HEAD)" || {
+              echo "Existing release tag points to a different commit." >&2
+              exit 1
+            }
           fi
 
           {
@@ -99,13 +101,22 @@ jobs:
           set -euo pipefail
 
           if gh release view "${TAG}" --repo "${GITHUB_REPOSITORY}" >/dev/null 2>&1; then
-            gh release upload "${TAG}" "${ASSET_PATH}" --clobber --repo "${GITHUB_REPOSITORY}"
+            asset_name="$(basename "${ASSET_PATH}")"
+            existing_digest="$(gh api "repos/${GITHUB_REPOSITORY}/releases/tags/${TAG}" --jq ".assets[] | select(.name == \"${asset_name}\") | .digest")"
+            if [[ -n "${existing_digest}" ]]; then
+              test "${existing_digest}" = "sha256:$(sha256sum "${ASSET_PATH}" | awk '{print $1}')" || {
+                echo "Existing release asset differs; refusing to overwrite." >&2
+                exit 1
+              }
+            else
+              gh release upload "${TAG}" "${ASSET_PATH}" --repo "${GITHUB_REPOSITORY}"
+            fi
           else
             gh release create "${TAG}" "${ASSET_PATH}" \
               --repo "${GITHUB_REPOSITORY}" \
               --target "${GITHUB_SHA}" \
               --title "emailctl ${TAG}" \
-              --notes "Release emailctl ${VERSION}. The installed command remains \`email\`."
+              --notes-file CHANGELOG.md
           fi
 
       - name: Configure AUR SSH

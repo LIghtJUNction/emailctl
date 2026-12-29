@@ -127,6 +127,23 @@ email auth login "$EMAIL_ADDRESS" \
   --smtp-port 587
 ```
 
+### Example: Free Custom Domain Email
+
+For a mailbox hosted by [Free Custom Domain Email](https://freecustomdomain.email/),
+create a mailbox app password under **Mail apps** in webmail. Set `EMAIL_ADDRESS`
+to the full mailbox address on your domain and run:
+
+```sh
+email auth login "$EMAIL_ADDRESS" \
+  --imap-host mail.freecustomdomain.email \
+  --imap-port 993 \
+  --smtp-host mail.freecustomdomain.email \
+  --smtp-port 587
+```
+
+Paste the mailbox app password at the interactive prompt. The full mailbox
+address is the default username. IMAP uses implicit TLS, and SMTP uses STARTTLS.
+
 ## Commands
 
 | Command | Purpose |
